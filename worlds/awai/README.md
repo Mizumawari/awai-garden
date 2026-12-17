@@ -24,6 +24,13 @@
 
 ```
 python3 worlds/awai/sim.py
+python3 worlds/awai/sim2.py
 ```
 
 乱数シードは 20261217 から連番。観察は `journal/` に置く。
+
+## 実験2（sim2.py）
+
+写す法則と混ぜる法則を割合 p で混ぜた hybrid と、違う隣を写す確率 q を下げた resist。
+上限はセル101個、更新20000回、条件ごとに種違い20回。
+結果は `journal/2026-12-17-second-observation.md`。
