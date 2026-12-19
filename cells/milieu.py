@@ -26,6 +26,7 @@ THETA_MAX = 1.8    # 冬眠防止のハード上限
 AROUSAL_TAU = 6 * 3600.0    # 興奮圧の減衰時定数（秒）
 FATIGUE_TAU = 24 * 3600.0   # 疲労の回復時定数（秒）
 ADD_CAP = 0.2      # 1回あたりの arousal 加算上限
+TAG_FLOOR = 0.3    # 残響の下限: これを超えた未説明の違和感は保留キューへ残す
 
 
 def default_state(now=None):
@@ -34,6 +35,8 @@ def default_state(now=None):
         "fatigue": 0.0,
         "phase": "observe",
         "empty_fire_streak": 0,
+        "tag_floor": TAG_FLOOR,
+        "residual_queue": [],
         "by_source": {},
         "last_updated": now if now is not None else time.time(),
         "last_wakeup_ts": None,
@@ -70,14 +73,17 @@ def arousal_other(state, source_group):
     return max(0.0, state["arousal"] - own)
 
 
-def threshold(state, source_group):
+def threshold(state, source_group, quarantine_exempt=False):
+    # Quarantine は fatigue から免除し、予算上限・TTL・渡さないリストだけで縛る
+    fatigue = 0.0 if quarantine_exempt else state["fatigue"]
     theta = THETA_BASE - ALPHA * arousal_other(state, source_group) \
-        + BETA * state["fatigue"]
+        + BETA * fatigue
     return min(THETA_MAX, max(0.2, theta))
 
 
 def observe(state, cell_id, source_group, deviation, now,
-            is_hard_safety=False):
+            is_hard_safety=False, residual_tag=0.0,
+            quarantine_exempt=False):
     """細胞の出口。戻り値: dict(would_fire, theta, local_only)。
 
     deviation は 0..1 に正規化済みとする。is_hard_safety は
@@ -85,7 +91,7 @@ def observe(state, cell_id, source_group, deviation, now,
     """
     decay(state, now)
     deviation = min(1.0, max(0.0, deviation))
-    theta = threshold(state, source_group)
+    theta = threshold(state, source_group, quarantine_exempt)
     would_fire = is_hard_safety or deviation >= theta
     # source_group 単位で最大1票: 同じ源の揺れは上書きし、加算は上限つき
     prev = state["by_source"].get(source_group, {}).get("deviation", 0.0)
@@ -94,8 +100,16 @@ def observe(state, cell_id, source_group, deviation, now,
     }
     state["arousal"] = min(1.0, state["arousal"]
                             + min(ADD_CAP, max(0.0, deviation - prev) * 0.5))
+    # 残響の下限: 未説明の違和感は中央を起こさず低コスト保留キューへ
+    retained = False
+    if not would_fire and residual_tag > state.get("tag_floor", TAG_FLOOR):
+        state.setdefault("residual_queue", []).append(
+            {"cell_id": cell_id, "source_group": source_group,
+             "residual_tag": residual_tag, "at": now})
+        state["residual_queue"] = state["residual_queue"][-100:]
+        retained = True
     return {"would_fire": would_fire, "theta": round(theta, 4),
-            "local_only": not would_fire}
+            "local_only": not would_fire, "residual_retained": retained}
 
 
 def record_wakeup(state, now, empty):
