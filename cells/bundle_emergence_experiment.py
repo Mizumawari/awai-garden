@@ -1,0 +1,415 @@
+#!/usr/bin/env python3
+"""実験6: 閾値下共起からの「反応の束」の自然発生と遅延再結合。
+
+設計と封をした予想: journal/2026-12-20-bundle-emergence-experiment.md
+
+相互作用ペアを固定注入するアームと、閾値下残響の時間窓共起から
+束を結線するアーム（not would_fire 条件あり／なし）を比べる。
+遅延再結合DはA側(0,1)とB側(4,5)が1〜3ステップずれて現れる。
+スコアの相互作用項は遅れ0〜3を許す（全アーム共通）。
+
+全アーム検出器200個体・4800ステップで総評価回数を揃える。
+初期の線形重みはシードごとに全アーム共通。同一入力再生。LLMは呼ばない。
+"""
+import json
+import random
+import statistics
+import sys
+from collections import deque
+
+DIMS = 12
+POP = 200
+T = 4800
+REGIME = 1600
+CORE_N = 150
+SCORE_THETA = 0.6
+RESIDUAL_LO = 0.2
+WINDOW = 3
+FORM_COUNT = 4
+MAX_BUNDLES = 3
+U_INIT = 1.2
+U_MAX = 2.0
+TTL = 600
+PATTERNS = {
+    "A": ((0, 1, 2), 1.0),
+    "B": ((4, 5, 6), 1.0),
+    "C": ((8, 9, 10), 1.0),
+    "P1": ((0, 1), 1.0),
+    "P2": ((4, 5), 1.0),
+}
+ARMS = ["fixed_none", "fixed_quar", "bundle_cond", "bundle_nocond"]
+VOTE_KS = [28, 20]
+
+
+def group(d):
+    return d // 4
+
+
+def random_weights(rng):
+    k = rng.choice((2, 3, 3, 4))
+    w = [0.0] * DIMS
+    for d in rng.sample(range(DIMS), k):
+        w[d] = rng.uniform(0.5, 1.0)
+    s = sum(w)
+    return [x / s for x in w]
+
+
+def random_pairs(rng):
+    """グループ制約なしのランダムペア3つ（固定注入）。"""
+    pairs = []
+    while len(pairs) < 3:
+        i, j = rng.sample(range(DIMS), 2)
+        pairs.append([min(i, j), max(i, j), rng.uniform(1.2, 2.0), 0])
+    return pairs
+
+
+class Detector:
+    __slots__ = ("w", "pairs", "prev_ok", "cool", "hits", "false_fires",
+                 "trace", "cooccur", "residual_hist")
+
+    def __init__(self, w, pairs):
+        self.w = w
+        self.pairs = pairs  # [i, j, u, last_used]
+        self.prev_ok = False
+        self.cool = 0
+        self.hits = 0
+        self.false_fires = 0
+        self.trace = deque(maxlen=WINDOW)  # 過去の活性 {dim: amp}
+        self.cooccur = {}
+        self.residual_hist = deque()  # (t, frozenset dims)
+
+    def score(self, active):
+        s = sum(self.w[d] * a for d, a in active.items())
+        if len(active) < 2:
+            return s
+        for i, j, u, _ in self.pairs:
+            best = 0.0
+            if i in active and j in active:
+                best = active[i] * active[j]
+            for past in self.trace:
+                if i in active and j in past:
+                    best = max(best, active[i] * past[j])
+                if j in active and i in past:
+                    best = max(best, active[j] * past[i])
+            s += u * best
+        return s
+
+    def step(self, active):
+        sc = self.score(active)
+        ok = sc >= SCORE_THETA
+        fired = ok and self.prev_ok and self.cool == 0
+        self.prev_ok = ok
+        if self.cool > 0:
+            self.cool -= 1
+        if fired:
+            self.cool = 5
+            self.prev_ok = False
+        self.trace.append(dict(active) if len(active) >= 2 else {})
+        return fired, sc
+
+    def record_residual(self, t, active):
+        dims = frozenset(active)
+        while self.residual_hist and t - self.residual_hist[0][0] > WINDOW:
+            self.residual_hist.popleft()
+        seen = set(dims)
+        for _, past_dims in self.residual_hist:
+            seen |= past_dims
+        for i in dims:
+            for j in seen:
+                if i >= j:
+                    continue
+                key = (i, j)
+                self.cooccur[key] = self.cooccur.get(key, 0) + 1
+                self._maybe_form(key, t)
+        self.residual_hist.append((t, dims))
+
+    def _maybe_form(self, key, t):
+        i, j = key
+        for p in self.pairs:
+            if p[0] == i and p[1] == j:
+                p[2] = min(U_MAX, p[2] + 0.1)
+                p[3] = t
+                return
+        if self.cooccur[key] >= FORM_COUNT and len(self.pairs) < MAX_BUNDLES:
+            self.pairs.append([i, j, U_INIT, t])
+
+    def decay_bundles(self, t):
+        kept = []
+        for p in self.pairs:
+            if t - p[3] > TTL:
+                p[2] *= 0.5
+                p[3] = t
+            if p[2] >= 0.6:
+                kept.append(p)
+        self.pairs = kept
+
+
+def spec_to_detector(spec, perm=None):
+    w, pairs = spec
+    pairs = [list(p) for p in pairs]
+    if perm is None:
+        return Detector(list(w), pairs)
+    w2 = [0.0] * DIMS
+    for d in range(DIMS):
+        w2[perm[d]] = w[d]
+    pairs2 = [[min(perm[i], perm[j]), max(perm[i], perm[j]), u, lu]
+              for i, j, u, lu in pairs]
+    return Detector(w2, pairs2)
+
+
+def detector_to_spec(det, perm=None):
+    if perm is None:
+        return (list(det.w), [list(p) for p in det.pairs])
+    inv = [0] * DIMS
+    for d in range(DIMS):
+        inv[perm[d]] = d
+    w = [det.w[perm[d]] for d in range(DIMS)]
+    pairs = [[min(inv[i], inv[j]), max(inv[i], inv[j]), u, lu]
+             for i, j, u, lu in det.pairs]
+    return (w, pairs)
+
+
+def mutate_spec(spec, rng, mutate_pairs):
+    w, pairs = list(spec[0]), [list(p) for p in spec[1]]
+    if rng.random() < 0.5:
+        w[rng.randrange(DIMS)] = rng.uniform(0.0, 0.5)
+        s = sum(w)
+        if s > 0:
+            w = [x / s for x in w]
+    if mutate_pairs and rng.random() < 0.3 and pairs:
+        idx = rng.randrange(len(pairs))
+        i, j = rng.sample(range(DIMS), 2)
+        pairs[idx] = [min(i, j), max(i, j), rng.uniform(1.2, 2.0), 0]
+    return (w, pairs)
+
+
+def make_stream(seed):
+    rng = random.Random(seed)
+    events, bursts = [], []
+    t = 0
+    while t < T:
+        if t < REGIME:
+            kind = "A"
+        elif t < 2 * REGIME:
+            kind = "B"
+        else:
+            kind = rng.choice(("D", "D", "C", "P"))
+            if kind == "P":
+                kind = rng.choice(("P1", "P2"))
+        if rng.random() < 0.012 and t + 8 < T:
+            bursts.append((t, kind))
+            if kind == "D":
+                lag = rng.choice((1, 2, 3))
+                seq = [dict() for _ in range(2 + lag + 2)]
+                for s in (0, 1):
+                    seq[s] = {0: 0.5, 1: 0.5}
+                for s in (1 + lag, 2 + lag):
+                    seq[s] = {4: 0.5, 5: 0.5}
+                events.extend(seq)
+                t += len(seq)
+            else:
+                dims, amp = PATTERNS[kind]
+                for _ in range(4):
+                    events.append({d: amp for d in dims})
+                t += 4
+            continue
+        events.append({d: 1.0 for d in
+                       rng.sample(range(DIMS), rng.choice((1, 1, 2)))})
+        t += 1
+    return events[:T], bursts
+
+
+def behavior_signature(spec):
+    det = spec_to_detector(spec)
+    sig = []
+    for kind in ("A", "B", "C"):
+        dims, amp = PATTERNS[kind]
+        sig.append("1" if det.score({d: amp for d in dims}) >= SCORE_THETA
+                   else "0")
+    # Dは遅延つき: A側をtraceに入れてB側で測る
+    det.trace.append({0: 0.5, 1: 0.5})
+    sig.append("1" if det.score({4: 0.5, 5: 0.5}) >= SCORE_THETA else "0")
+    return "".join(sig)
+
+
+def run(events, bursts, arm, seed, vote_k):
+    rng = random.Random(seed * 15485863 + ARMS.index(arm) * 977 + vote_k)
+    init_rng = random.Random(seed * 7919 + 5)
+    weights = [random_weights(init_rng) for _ in range(POP)]
+    pair_rng = random.Random(seed * 104729 + 11)
+    init_pairs = [random_pairs(pair_rng) for _ in range(POP)]
+    bundle_arm = arm.startswith("bundle")
+    specs = [(weights[i], [] if bundle_arm else init_pairs[i])
+             for i in range(POP)]
+
+    perms = [None] * POP
+    if arm != "fixed_none":
+        group_perms = []
+        for _ in range(4):
+            p = list(range(DIMS))
+            rng.shuffle(p)
+            group_perms.append(p)
+        perms = [None] * CORE_N + [group_perms[i % 4]
+                                   for i in range(POP - CORE_N)]
+    pop = [spec_to_detector(specs[i], perms[i]) for i in range(POP)]
+
+    bursts_by_start = dict(bursts)
+    detected, false_fires, decoy_fires, history = {}, 0, 0, []
+    behavior_archive = {}
+
+    def scores(lo, hi, indices):
+        sc = {i: 0 for i in indices}
+        for t, i, hit in history:
+            if lo < t <= hi and i in sc:
+                sc[i] += 2 if hit else -1
+        return sc
+
+    def copy_into(dst_idx, src_spec):
+        new = spec_to_detector(
+            mutate_spec(src_spec, rng, mutate_pairs=not bundle_arm),
+            perms[dst_idx])
+        pop[dst_idx].w, pop[dst_idx].pairs = new.w, new.pairs
+        pop[dst_idx].prev_ok = False
+        pop[dst_idx].cooccur = {}
+        pop[dst_idx].residual_hist.clear()
+
+    def niche_share(t, indices):
+        sc = scores(t - 200, t, indices)
+        niches = {}
+        for i in indices:
+            spec = detector_to_spec(pop[i], perms[i])
+            key = tuple(j for j, x in enumerate(spec[0]) if x > 0.2)[:2]
+            niches.setdefault(key, []).append(i)
+        for members in niches.values():
+            if len(members) < 4:
+                continue
+            ranked = sorted(members, key=lambda i: sc[i])
+            src_spec = detector_to_spec(pop[ranked[-1]], perms[ranked[-1]])
+            for i in ranked[:len(ranked) // 2]:
+                copy_into(i, src_spec)
+
+    for t, active in enumerate(events):
+        voters, det_scores, observations = [], [], []
+        for i, det in enumerate(pop):
+            obs = active
+            if perms[i] is not None:
+                obs = {perms[i][d]: a for d, a in active.items()}
+            observations.append(obs)
+            fired, sc = det.step(obs)
+            det_scores.append(sc)
+            if fired:
+                voters.append(i)
+        system_fired = len(voters) >= vote_k
+        if system_fired:
+            kind = None
+            start = None
+            for s in range(t - 8, t + 1):
+                if s in bursts_by_start:
+                    start, kind = s, bursts_by_start[s]
+            if kind in ("A", "B", "C", "D"):
+                detected.setdefault(start, t - start)
+                for i in voters:
+                    pop[i].hits += 1
+                    history.append((t, i, True))
+            else:
+                false_fires += 1
+                if kind in ("P1", "P2"):
+                    decoy_fires += 1
+                for i in voters:
+                    pop[i].false_fires += 1
+                    history.append((t, i, False))
+                    if bundle_arm:
+                        for p in pop[i].pairs:
+                            p[2] *= 0.8
+        if bundle_arm:
+            cond_ok = (not system_fired) if arm == "bundle_cond" else True
+            if cond_ok:
+                for i, det in enumerate(pop):
+                    if RESIDUAL_LO <= det_scores[i] < SCORE_THETA:
+                        det.record_residual(t, observations[i])
+        if t == 0 or t % 200 != 0:
+            continue
+        if bundle_arm:
+            for det in pop:
+                det.decay_bundles(t)
+        if arm == "fixed_none":
+            continue
+        core = list(range(CORE_N))
+        quarantine = list(range(CORE_N, POP))
+        niche_share(t, core)
+        for i in range(POP):
+            spec = detector_to_spec(pop[i], perms[i])
+            sig = behavior_signature(spec)
+            if sig not in behavior_archive or rng.random() < 0.1:
+                behavior_archive[sig] = spec
+        sc_q = scores(t - 200, t, quarantine)
+        worst_q = sorted(quarantine, key=lambda i: sc_q[i])[:10]
+        for i in worst_q:
+            copy_into(i, rng.choice(list(behavior_archive.values())))
+        sc_c = scores(t - 200, t, core)
+        worst_c = sorted(core, key=lambda i: sc_c[i])[:5]
+        promoted = [i for i in quarantine if sc_q[i] >= 4]
+        for i in worst_c:
+            if promoted:
+                src = rng.choice(promoted)
+                copy_into(i, detector_to_spec(pop[src], perms[src]))
+
+    def rate(lo, hi, kinds):
+        bs = [(s, k) for s, k in bursts if lo <= s < hi and k in kinds]
+        if not bs:
+            return None
+        return sum(1 for s, _ in bs if s in detected) / len(bs)
+
+    sigs = [behavior_signature(detector_to_spec(pop[i], perms[i]))
+            for i in range(POP)]
+    all_pairs = []
+    cross_ab = 0
+    for i in range(POP):
+        spec = detector_to_spec(pop[i], perms[i])
+        all_pairs.extend(spec[1])
+        if any({p[0], p[1]} & {0, 1} and {p[0], p[1]} & {4, 5}
+               for p in spec[1]):
+            cross_ab += 1
+    same_group = (sum(1 for p in all_pairs if group(p[0]) == group(p[1]))
+                  / len(all_pairs)) if all_pairs else None
+    return {
+        "A": rate(0, REGIME, {"A"}),
+        "B": rate(REGIME, 2 * REGIME, {"B"}),
+        "D_delayed": rate(2 * REGIME, T, {"D"}),
+        "C_novel": rate(2 * REGIME, T, {"C"}),
+        "false_per_1000": false_fires / T * 1000,
+        "decoy_fires_per_run": decoy_fires,
+        "signature_kinds": len(set(sigs)),
+        "pairs_per_detector": len(all_pairs) / POP,
+        "same_group_pair_frac": same_group,
+        "cross_ab_holder_frac": cross_ab / POP,
+        "detector_evaluations": POP * T,
+    }
+
+
+def main():
+    seeds = list(range(30))
+    if len(sys.argv) > 1 and sys.argv[1] == "--smoke":
+        seeds = [1000]
+    out = {}
+    for vote_k in VOTE_KS:
+        out[f"vote_k={vote_k}"] = {}
+        for arm in ARMS:
+            runs = []
+            for seed in seeds:
+                events, bursts = make_stream(seed)
+                runs.append(run(events, bursts, arm, seed, vote_k))
+            out[f"vote_k={vote_k}"][arm] = {
+                key: round(statistics.mean(
+                    [r[key] for r in runs if r[key] is not None]), 3)
+                for key in runs[0]
+            }
+            for key in ("D_delayed", "C_novel"):
+                vals = [r[key] for r in runs if r[key] is not None]
+                out[f"vote_k={vote_k}"][arm][key + "_sd"] = round(
+                    statistics.pstdev(vals), 3) if len(vals) > 1 else None
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
