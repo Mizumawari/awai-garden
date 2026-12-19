@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""液性層（milieu）v0.1 シャドウ実装。
+
+有機性の最小定義: 観測は独立なまま保ち、発火しやすさ（閾値）と
+回復コストだけを遅い共有状態で結ぶ。共有するのはスカラーだけ。
+中身（特徴量・仮説テキスト）は混ぜない。
+
+シャドウ運転: 既存細胞の発火挙動は変えず、would_fire を並べて記録する。
+反証条件: 1〜2週間で空振り率が下がらない／拾うべき事象を取りこぼす／
+パラメータを人間が毎回いじらないと安定しない、のいずれかで捨てる。
+"""
+import json
+import math
+import os
+import time
+
+STATE_PATH = os.environ.get(
+    "AWAI_MILIEU_STATE",
+    os.path.join(os.path.dirname(__file__), "state", "milieu.json"),
+)
+
+ALPHA = 0.3        # arousal の感度寄与
+BETA = 0.5         # fatigue の抑制寄与
+THETA_BASE = 1.0
+THETA_MAX = 1.8    # 冬眠防止のハード上限
+AROUSAL_TAU = 6 * 3600.0    # 興奮圧の減衰時定数（秒）
+FATIGUE_TAU = 24 * 3600.0   # 疲労の回復時定数（秒）
+ADD_CAP = 0.2      # 1回あたりの arousal 加算上限
+
+
+def default_state(now=None):
+    return {
+        "arousal": 0.0,
+        "fatigue": 0.0,
+        "phase": "observe",
+        "empty_fire_streak": 0,
+        "by_source": {},
+        "last_updated": now if now is not None else time.time(),
+        "last_wakeup_ts": None,
+    }
+
+
+def load(now=None):
+    try:
+        with open(STATE_PATH) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default_state(now)
+
+
+def save(state):
+    os.makedirs(os.path.dirname(STATE_PATH), exist_ok=True)
+    with open(STATE_PATH, "w") as f:
+        json.dump(state, f, ensure_ascii=False, indent=2)
+
+
+def decay(state, now):
+    dt = max(0.0, now - state["last_updated"])
+    state["arousal"] *= math.exp(-dt / AROUSAL_TAU)
+    state["fatigue"] *= math.exp(-dt / FATIGUE_TAU)
+    for src in state["by_source"].values():
+        src["deviation"] *= math.exp(-dt / AROUSAL_TAU)
+    state["last_updated"] = now
+    return state
+
+
+def arousal_other(state, source_group):
+    """自分と同じ source_group の揺れを除いた興奮圧（自己増幅防止）。"""
+    own = state["by_source"].get(source_group, {}).get("deviation", 0.0)
+    return max(0.0, state["arousal"] - own)
+
+
+def threshold(state, source_group):
+    theta = THETA_BASE - ALPHA * arousal_other(state, source_group) \
+        + BETA * state["fatigue"]
+    return min(THETA_MAX, max(0.2, theta))
+
+
+def observe(state, cell_id, source_group, deviation, now,
+            is_hard_safety=False):
+    """細胞の出口。戻り値: dict(would_fire, theta, local_only)。
+
+    deviation は 0..1 に正規化済みとする。is_hard_safety は
+    fatigue を無視して必ず通す（決定的な安全経路）。
+    """
+    decay(state, now)
+    deviation = min(1.0, max(0.0, deviation))
+    theta = threshold(state, source_group)
+    would_fire = is_hard_safety or deviation >= theta
+    # source_group 単位で最大1票: 同じ源の揺れは上書きし、加算は上限つき
+    prev = state["by_source"].get(source_group, {}).get("deviation", 0.0)
+    state["by_source"][source_group] = {
+        "cell_id": cell_id, "deviation": deviation, "at": now,
+    }
+    state["arousal"] = min(1.0, state["arousal"]
+                            + min(ADD_CAP, max(0.0, deviation - prev) * 0.5))
+    return {"would_fire": would_fire, "theta": round(theta, 4),
+            "local_only": not would_fire}
+
+
+def record_wakeup(state, now, empty):
+    """中央を起こした記録。空振りは fatigue を大きく上げる。"""
+    decay(state, now)
+    state["fatigue"] = min(1.0, state["fatigue"] + (0.4 if empty else 0.15))
+    state["empty_fire_streak"] = state["empty_fire_streak"] + 1 if empty else 0
+    state["last_wakeup_ts"] = now
+    state["phase"] = "consolidate" if state["fatigue"] >= 0.9 else "observe"
+    return state
+
+
+if __name__ == "__main__":
+    # 簡易スモーク（本番状態は触らない）
+    os.environ["AWAI_MILIEU_STATE"] = "/tmp/milieu-smoke.json"
+    s = default_state(now=0.0)
+    print(observe(s, "world-pulse", "world", 0.3, now=0.0))
+    print(observe(s, "stir", "stir", 0.9, now=60.0))
+    print(observe(s, "flag", "signal", 0.0, now=120.0, is_hard_safety=True))
+    record_wakeup(s, now=180.0, empty=True)
+    print(json.dumps(s, ensure_ascii=False))
