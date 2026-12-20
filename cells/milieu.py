@@ -22,7 +22,7 @@ STATE_PATH = os.environ.get(
 ALPHA = 0.3        # arousal の感度寄与
 BETA = 0.5         # fatigue の抑制寄与
 THETA_BASE = 1.0
-THETA_MAX = 1.8    # 冬眠防止のハード上限
+THETA_MAX = 1.0    # deviation上限1.0以下に抑える（ロックアウト防止、issue #4）
 AROUSAL_TAU = 6 * 3600.0    # 興奮圧の減衰時定数（秒）
 FATIGUE_TAU = 24 * 3600.0   # 疲労の回復時定数（秒）
 ADD_CAP = 0.2      # 1回あたりの arousal 加算上限
@@ -63,13 +63,17 @@ def decay(state, now):
     state["fatigue"] *= math.exp(-dt / FATIGUE_TAU)
     for src in state["by_source"].values():
         src["deviation"] *= math.exp(-dt / AROUSAL_TAU)
+        src["contribution"] = src.get("contribution", 0.0) * math.exp(-dt / AROUSAL_TAU)
+    state["arousal"] = min(1.0, sum(
+        src.get("contribution", 0.0) for src in state["by_source"].values()))
     state["last_updated"] = now
     return state
 
 
 def arousal_other(state, source_group):
     """自分と同じ source_group の揺れを除いた興奮圧（自己増幅防止）。"""
-    own = state["by_source"].get(source_group, {}).get("deviation", 0.0)
+    # 生deviationでなく実際にarousalへ加算した寄与分を引く（スケール整合、issue #4）
+    own = state["by_source"].get(source_group, {}).get("contribution", 0.0)
     return max(0.0, state["arousal"] - own)
 
 
@@ -95,11 +99,14 @@ def observe(state, cell_id, source_group, deviation, now,
     would_fire = is_hard_safety or deviation >= theta
     # source_group 単位で最大1票: 同じ源の揺れは上書きし、加算は上限つき
     prev = state["by_source"].get(source_group, {}).get("deviation", 0.0)
+    prev_contrib = state["by_source"].get(source_group, {}).get("contribution", 0.0)
+    addition = min(ADD_CAP, max(0.0, deviation - prev) * 0.5)
     state["by_source"][source_group] = {
         "cell_id": cell_id, "deviation": deviation, "at": now,
+        "contribution": prev_contrib + addition,
     }
-    state["arousal"] = min(1.0, state["arousal"]
-                            + min(ADD_CAP, max(0.0, deviation - prev) * 0.5))
+    state["arousal"] = min(1.0, sum(
+        src.get("contribution", 0.0) for src in state["by_source"].values()))
     # 残響の下限: 未説明の違和感は中央を起こさず低コスト保留キューへ
     retained = False
     if not would_fire and residual_tag > state.get("tag_floor", TAG_FLOOR):
