@@ -11,10 +11,10 @@
 全アーム検出器200個体・4800ステップで総評価回数を揃える。
 初期の線形重みはシードごとに全アーム共通。同一入力再生。LLMは呼ばない。
 """
+import argparse
 import json
 import random
 import statistics
-import sys
 from collections import deque
 
 DIMS = 12
@@ -37,7 +37,17 @@ PATTERNS = {
     "P1": ((0, 1), 1.0),
     "P2": ((4, 5), 1.0),
 }
-ARMS = ["base", "layered", "iso", "iso_clone", "iso_recruit"]
+# 実験9の公開値に対応する固定番号。実行順に依存させない。
+STREAM_IDS = {"base": 0, "layered": 1, "iso": 2, "iso_clone": 3, "iso_recruit": 4}
+ARMS = list(STREAM_IDS)
+
+
+def stream_seed(arm, seed, vote_k, paired=False):
+    """隔離3条件の初期乱数を揃える。分岐後の乱数消費までは同期しない。"""
+    stream = STREAM_IDS[arm]
+    if paired and arm in ("iso_clone", "iso_recruit"):
+        stream = STREAM_IDS["iso"]
+    return seed * 15485863 + stream * 977 + vote_k
 MEMORY_N = 20          # 隔離メモリー個体数（Core内先頭）
 AMP_TRIGGER = 5        # 中信号: メモリー同時投票がこの数以上で増幅
 CLONE_MAX_DST = 30     # クローン展開先の上限
@@ -262,8 +272,8 @@ def behavior_signature(spec):
     return "".join(sig)
 
 
-def run(events, bursts, arm, seed, vote_k):
-    rng = random.Random(seed * 15485863 + ARMS.index(arm) * 977 + vote_k)
+def run(events, bursts, arm, seed, vote_k, *, paired=False):
+    rng = random.Random(stream_seed(arm, seed, vote_k, paired))
     init_rng = random.Random(seed * 7919 + 5)
     weights = [random_weights(init_rng) for _ in range(POP)]
     pair_rng = random.Random(seed * 104729 + 11)
@@ -521,18 +531,36 @@ def run(events, bursts, arm, seed, vote_k):
     }
 
 
+def paired_deltas(by_arm, seeds):
+    """同じ入力seedの差だけを返し、片側欠測はnullとして残す。"""
+    rows = []
+    for i, seed in enumerate(seeds):
+        for arm in ("iso_clone", "iso_recruit"):
+            row = {"seed": seed, "arm": arm}
+            for key in ("D_delayed", "C_novel"):
+                x, y = by_arm[arm][i][key], by_arm["iso"][i][key]
+                row[key] = None if x is None or y is None else x - y
+            rows.append(row)
+    return rows
+
+
 def main():
-    seeds = list(range(30))
-    if len(sys.argv) > 1 and sys.argv[1] == "--smoke":
-        seeds = [1000]
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--smoke", action="store_true", help="seed 1000 のみ")
+    parser.add_argument("--paired", action="store_true",
+                        help="隔離3条件の初期乱数をisoに統一し、seed別の差も出力")
+    args = parser.parse_args()
+    seeds = [1000] if args.smoke else list(range(30))
     out = {}
     for vote_k in VOTE_KS:
         out[f"vote_k={vote_k}"] = {}
+        by_arm = {}
         for arm in ARMS:
             runs = []
             for seed in seeds:
                 events, bursts = make_stream(seed)
-                runs.append(run(events, bursts, arm, seed, vote_k))
+                runs.append(run(events, bursts, arm, seed, vote_k, paired=args.paired))
+            by_arm[arm] = runs
             out[f"vote_k={vote_k}"][arm] = {
                 key: (round(statistics.mean(
                     [r[key] for r in runs if r[key] is not None]), 3)
@@ -543,6 +571,8 @@ def main():
                 vals = [r[key] for r in runs if r[key] is not None]
                 out[f"vote_k={vote_k}"][arm][key + "_sd"] = round(
                     statistics.pstdev(vals), 3) if len(vals) > 1 else None
+        if args.paired:
+            out[f"vote_k={vote_k}"]["paired_minus_iso"] = paired_deltas(by_arm, seeds)
     print(json.dumps(out, ensure_ascii=False, indent=2))
 
 
