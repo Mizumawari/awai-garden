@@ -8,6 +8,8 @@ import os
 import unittest
 
 import candidates
+import commitment
+import protocol
 import dsl
 import envgen
 import evaluator
@@ -134,9 +136,11 @@ class TestEvaluator(unittest.TestCase):
         missed = [e for e in events if e["is_anomaly"]]
         summary = evaluator.make_missed_summary(series, missed)
         for item in summary:
-            self.assertEqual(set(item), {"window_start", "series"})
+            self.assertEqual(set(item), {"series"})
+            for ch in item["series"]:
+                self.assertEqual(len(ch), protocol.FRAGMENT_LEN)
         blob = json.dumps(summary)
-        for leak in envgen.PHENOMENA + ("is_anomaly", "seed", "_PARAMS"):
+        for leak in envgen.PHENOMENA + ("is_anomaly", "seed", "_PARAMS", "window_start"):
             self.assertNotIn(leak, blob)
 
 
@@ -183,6 +187,91 @@ class TestSmokeAndManifest(unittest.TestCase):
                 self.assertEqual(hashlib.sha256(f.read()).hexdigest(),
                                  digest)
         self.assertEqual(man, manifest_mod.build_manifest())  # 決定的
+
+
+class TestInitialSensors(unittest.TestCase):
+    def test_ten_sensors_valid_and_distinct(self):
+        sensors = candidates.initial_sensors(envgen.N_CHANNELS)
+        self.assertEqual(len(sensors), 10)
+        canon = {protocol.canonical_ast(s) for s in sensors}
+        self.assertEqual(len(canon), 10)
+        for s in sensors:
+            dsl.validate(s, envgen.N_CHANNELS)
+
+    def test_human_sensor_valid_and_not_duplicate(self):
+        h = candidates.human_sensor(envgen.N_CHANNELS)
+        self.assertNotIn(protocol.canonical_ast(h),
+                         {protocol.canonical_ast(s) for s in
+                          candidates.initial_sensors(envgen.N_CHANNELS)})
+
+
+class TestProtocol(unittest.TestCase):
+    def _fragments(self):
+        series, events = envgen.generate(900001, 480)
+        missed = [e for e in events if e["is_anomaly"]]
+        return evaluator.make_missed_summary(series, missed)
+
+    def test_d_e_payloads_differ_only_in_experience(self):
+        sensors = candidates.initial_sensors(4)
+        frags = self._fragments()
+        d = protocol.build_payload("D", 0, sensors, frags, 4)
+        e = protocol.build_payload("E", 0, sensors, frags, 4)
+        self.assertEqual(e["experience"], [])
+        self.assertTrue(d["experience"])
+        for k in protocol.PAYLOAD_KEYS - {"arm", "experience"}:
+            self.assertEqual(d[k], e[k])
+        self.assertNotEqual(protocol.payload_sha256(d),
+                            protocol.payload_sha256(e))
+
+    def test_forbidden_keys_rejected(self):
+        bad = [{"series": [[0.0] * 128] * 4, "type": "abrupt_shift"}]
+        with self.assertRaises(protocol.ProtocolViolation):
+            protocol.sanitize_fragments(bad, 4)
+        with self.assertRaises(protocol.ProtocolViolation):
+            protocol.build_payload("X", 0, [], [], 4)
+
+    def test_accept_candidate_rules(self):
+        sensors = candidates.initial_sensors(4)
+        accepted, log = protocol.accept_candidate(
+            candidates.human_sensor(4), 4, sensors)
+        self.assertIsNotNone(accepted)
+        dup, log = protocol.accept_candidate(sensors[0], 4, sensors)
+        self.assertIsNone(dup)
+        self.assertEqual(log["status"], "generation_failed")
+        bad, _ = protocol.accept_candidate({"op": "eval", "args": []}, 4,
+                                           sensors)
+        self.assertIsNone(bad)
+
+    def test_protocol_imports_no_evaluator_side(self):
+        for name in ("protocol.py", "commitment.py"):
+            with open(os.path.join(HERE, name), encoding="utf-8") as f:
+                tree = ast.parse(f.read())
+            imported = set()
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    imported |= {a.name.split(".")[0] for a in node.names}
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    imported.add(node.module.split(".")[0])
+            self.assertNotIn("envgen", imported)
+            self.assertNotIn("evaluator", imported)
+
+
+class TestCommitment(unittest.TestCase):
+    def test_commit_and_verify(self):
+        params = {"noise_sd": 0.3}
+        seeds = [11, 22, 33]
+        salt = "x" * 40
+        c = commitment.make_commitment(params, seeds, salt)
+        self.assertNotIn("noise_sd", json.dumps(c))
+        self.assertTrue(commitment.verify_commitment(c, params, seeds, salt))
+        self.assertFalse(commitment.verify_commitment(
+            c, {"noise_sd": 0.4}, seeds, salt))
+        self.assertFalse(commitment.verify_commitment(
+            c, params, [11, 22, 34], salt))
+        with self.assertRaises(ValueError):
+            commitment.make_commitment(params, seeds, "short")
+        with self.assertRaises(ValueError):
+            commitment.make_commitment(params, [11, 11], salt)
 
 
 if __name__ == "__main__":

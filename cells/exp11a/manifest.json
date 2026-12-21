@@ -2,8 +2,10 @@
   "files_sha256": {
     "dsl.py": "c16be93de2c8ec0cf94b8f3552f4e83306298f24d9264d7efeb74d99607088e2",
     "envgen.py": "64b4622432339c2b4d0db84534b06c9f1d8820553cb7cb9aca2d172fe82b30e2",
-    "evaluator.py": "3ae6c710855d025a1df7e4c46031d7a0dbada9bcdbda2247dae0442d5e7530f3",
-    "candidates.py": "aaa340a5dbdb7a0118a81cedc85ed6f53e71e3578cb5d24f37db2683a9f43822",
+    "evaluator.py": "9032506c6bd813c920949fd9dff2a1dca329c9d5728f3a0990d46b18df7b5753",
+    "candidates.py": "37383a9b544766adf73553cffbd825873521ec1a1b068023c0653789be79fb44",
+    "protocol.py": "7c483c54ccf6aeac1580a53e07f8f7fdc8e133070bf25a18ec3eb4d6bd10437e",
+    "commitment.py": "9969c419e249bc210c9ed406cf0143100b9e4a15364f297fa186649dc2a8033d",
     "smoke.py": "a90f8e58c2d9dcfe28774f97a96e13f0c51b1a54b5e4e7b376f0064556dafb58"
   },
   "spec": {
@@ -40,6 +42,419 @@
       "recall": "matched anomaly events / anomaly events",
       "delay": "first merged alarm start - event start (matched only)"
     },
+    "initial_sensors": [
+      {
+        "op": "or",
+        "args": [
+          {
+            "op": "gt",
+            "args": [
+              {
+                "op": "diff",
+                "lag": 1,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 0
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": 1.5
+              }
+            ]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {
+                "op": "diff",
+                "lag": 1,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 0
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": -1.5
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "op": "or",
+        "args": [
+          {
+            "op": "gt",
+            "args": [
+              {
+                "op": "diff",
+                "lag": 1,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 1
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": 1.5
+              }
+            ]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {
+                "op": "diff",
+                "lag": 1,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 1
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": -1.5
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "op": "or",
+        "args": [
+          {
+            "op": "gt",
+            "args": [
+              {
+                "op": "var",
+                "channel": 2
+              },
+              {
+                "op": "const",
+                "value": 2.0
+              }
+            ]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {
+                "op": "var",
+                "channel": 2
+              },
+              {
+                "op": "const",
+                "value": -2.0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "op": "or",
+        "args": [
+          {
+            "op": "gt",
+            "args": [
+              {
+                "op": "var",
+                "channel": 3
+              },
+              {
+                "op": "const",
+                "value": 2.0
+              }
+            ]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {
+                "op": "var",
+                "channel": 3
+              },
+              {
+                "op": "const",
+                "value": -2.0
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "op": "gt",
+        "args": [
+          {
+            "op": "rolling_std",
+            "window": 16,
+            "args": [
+              {
+                "op": "var",
+                "channel": 0
+              }
+            ]
+          },
+          {
+            "op": "const",
+            "value": 0.8
+          }
+        ]
+      },
+      {
+        "op": "lt",
+        "args": [
+          {
+            "op": "rolling_std",
+            "window": 16,
+            "args": [
+              {
+                "op": "var",
+                "channel": 1
+              }
+            ]
+          },
+          {
+            "op": "const",
+            "value": 0.05
+          }
+        ]
+      },
+      {
+        "op": "or",
+        "args": [
+          {
+            "op": "gt",
+            "args": [
+              {
+                "op": "diff",
+                "lag": 16,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 0
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": 1.2
+              }
+            ]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {
+                "op": "diff",
+                "lag": 16,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 0
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": -1.2
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "op": "or",
+        "args": [
+          {
+            "op": "gt",
+            "args": [
+              {
+                "op": "diff",
+                "lag": 16,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 2
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": 1.2
+              }
+            ]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {
+                "op": "diff",
+                "lag": 16,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 2
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": -1.2
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "op": "ge",
+        "args": [
+          {
+            "op": "count_since_last",
+            "args": [
+              {
+                "op": "gt",
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 0
+                  },
+                  {
+                    "op": "const",
+                    "value": 1.0
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "const",
+            "value": 64
+          }
+        ]
+      },
+      {
+        "op": "or",
+        "args": [
+          {
+            "op": "gt",
+            "args": [
+              {
+                "op": "rolling_mean",
+                "window": 32,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 3
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": 1.0
+              }
+            ]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {
+                "op": "rolling_mean",
+                "window": 32,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 3
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": -1.0
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "human_sensor": {
+      "op": "or",
+      "args": [
+        {
+          "op": "gt",
+          "args": [
+            {
+              "op": "rolling_mean",
+              "window": 16,
+              "args": [
+                {
+                  "op": "ratio",
+                  "args": [
+                    {
+                      "op": "var",
+                      "channel": 1
+                    },
+                    {
+                      "op": "var",
+                      "channel": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "const",
+              "value": 2.0
+            }
+          ]
+        },
+        {
+          "op": "lt",
+          "args": [
+            {
+              "op": "rolling_mean",
+              "window": 16,
+              "args": [
+                {
+                  "op": "ratio",
+                  "args": [
+                    {
+                      "op": "var",
+                      "channel": 1
+                    },
+                    {
+                      "op": "var",
+                      "channel": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "op": "const",
+              "value": -2.0
+            }
+          ]
+        }
+      ]
+    },
+    "generation_budget": {
+      "attempts": 1,
+      "max_additions": 1,
+      "max_ops": 12,
+      "max_history": 128
+    },
+    "fragment_len": 128,
+    "max_fragments": 8,
     "smoke_env_seeds": [
       900001,
       900002,
@@ -52,5 +467,5 @@
     ],
     "scoring": "NON-SCORING SMOKE ONLY"
   },
-  "spec_sha256": "ad34eed144cf4baa71f461b26548b0b362468673b6d79756cf79ba989f883788"
+  "spec_sha256": "33c7e981320cb9bf06f8ced04ec4299ba5d0dc4adc9732a0d504348dadf6efd7"
 }

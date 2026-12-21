@@ -6,10 +6,16 @@
 見逃し事例の要約（ラベル種別なし）だけ。生成規則・正解ラベル・
 評価定数はここから見えない。
 
-比較群: A=固定（初期センサー相当の単純閾値。ただし初期センサー10個の
-具体定義は未定のため、これは配管確認用の単一代表）/
-B=ランダム候補。C（人間設計）・D（自己改善）・E（経験遮断）は
-スモークでは実装しない。
+比較群: A=固定（下記 INITIAL_SENSORS 10個を維持）/ B=ランダム候補 /
+C=人間設計（下記 HUMAN_SENSOR を事前固定で追加）。
+D（自己改善）・E（経験遮断）の生成は protocol.py のペイロードで
+独立セッションが行い、ここでは実装しない。
+
+初期センサー10個の設計方針（2026-12-21確定）: 現象タイプに直結する
+高水準検出器は置かず、汎用統計量（差分・水準・移動平均・移動標準偏差・
+発火間隔）×代表チャネルで構成する。閾値は生成パラメータに合わせて
+調整しない汎用値とし、事前登録で固定する。追加候補は各群・各
+エピソード最大1個、生成失敗・重複は再生成しない（protocol.py）。
 """
 import random
 
@@ -71,3 +77,59 @@ def random_candidates(seed, n_channels, n_trials):
         log.append({"trial": i, "status": "generated", **info})
         candidates.append(expr)
     return candidates, log
+
+def _var(ch):
+    return {"op": "var", "channel": ch}
+
+
+def _const(v):
+    return {"op": "const", "value": v}
+
+
+def _abs_gt(expr, v):
+    return {"op": "or", "args": [
+        {"op": "gt", "args": [expr, _const(v)]},
+        {"op": "lt", "args": [expr, _const(-v)]}]}
+
+
+def initial_sensors(n_channels):
+    """A群が維持する初期センサー10個（事前固定）。n_channels>=4 前提。
+    1-2: 1ステップ差分の急変 / 3-4: 水準の逸脱 / 5: 変動拡大 /
+    6: 変動消失 / 7-8: 16ステップ差分の緩慢変化 / 9: 発火間隔の長期化 /
+    10: 移動平均の持続逸脱。"""
+    if n_channels < 4:
+        raise ValueError("initial_sensors requires n_channels >= 4")
+    diff1 = lambda ch: {"op": "diff", "lag": 1, "args": [_var(ch)]}
+    diff16 = lambda ch: {"op": "diff", "lag": 16, "args": [_var(ch)]}
+    sensors = [
+        _abs_gt(diff1(0), 1.5),
+        _abs_gt(diff1(1), 1.5),
+        _abs_gt(_var(2), 2.0),
+        _abs_gt(_var(3), 2.0),
+        {"op": "gt", "args": [
+            {"op": "rolling_std", "window": 16, "args": [_var(0)]},
+            _const(0.8)]},
+        {"op": "lt", "args": [
+            {"op": "rolling_std", "window": 16, "args": [_var(1)]},
+            _const(0.05)]},
+        _abs_gt(diff16(0), 1.2),
+        _abs_gt(diff16(2), 1.2),
+        {"op": "ge", "args": [
+            {"op": "count_since_last", "args": [
+                {"op": "gt", "args": [_var(0), _const(1.0)]}]},
+            _const(64)]},
+        _abs_gt({"op": "rolling_mean", "window": 32, "args": [_var(3)]},
+                1.0),
+    ]
+    for s in sensors:
+        dsl.validate(s, n_channels)
+    return sensors
+
+
+def human_sensor(n_channels):
+    """C群: 人間設計の汎用センサー1個（事前固定）。チャネル間比率の
+    移動平均が1から大きく外れたら発火（関係性の変化を汎用に拾う）。"""
+    expr = _abs_gt({"op": "rolling_mean", "window": 16, "args": [
+        {"op": "ratio", "args": [_var(1), _var(0)]}]}, 2.0)
+    dsl.validate(expr, n_channels)
+    return expr

@@ -10,12 +10,14 @@ import hashlib
 import json
 import os
 
+import candidates
 import dsl
 import evaluator
+import protocol
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HASHED_FILES = ("dsl.py", "envgen.py", "evaluator.py", "candidates.py",
-                "smoke.py")
+                "protocol.py", "commitment.py", "smoke.py")
 
 # スモーク専用シード帯。本番シードはこの帯を除外して別途固定すること
 # （重なり防止は運用規律であり、本番シード自体は未決）。
@@ -34,6 +36,11 @@ def build_manifest():
         with open(os.path.join(HERE, name), "rb") as f:
             files[name] = _sha256_bytes(f.read())
     spec = {"dsl_spec": dsl.DSL_SPEC, "eval_rules": evaluator.EVAL_RULES,
+            "initial_sensors": candidates.initial_sensors(4),
+            "human_sensor": candidates.human_sensor(4),
+            "generation_budget": protocol.BUDGET,
+            "fragment_len": protocol.FRAGMENT_LEN,
+            "max_fragments": protocol.MAX_FRAGMENTS,
             "smoke_env_seeds": list(SMOKE_ENV_SEEDS),
             "smoke_candidate_seed": SMOKE_CANDIDATE_SEED,
             "smoke_seed_range": list(SMOKE_SEED_RANGE),

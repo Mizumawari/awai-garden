@@ -2,7 +2,8 @@
 """実験11A 評価器【評価側モジュール】。候補生成側は import 禁止。
 
 対応窓・重複統合・誤報率分母は明示定数（実行前固定の対象）。
-値はスモーク用仮値であり、本番事前登録で確定させる（未決事項）。
+2026-12-21に本番値として確定（対応窓 -5..+30、統合gap10、
+誤報率分母=対応窓外ステップ）。変更は事前登録の改訂として記録する。
 """
 import statistics
 
@@ -76,13 +77,26 @@ def evaluate(detections, events):
 
 
 def make_missed_summary(series, missed_events, context=40):
-    """候補生成側（将来のD）へ渡してよい唯一の経験情報。
-    見逃し区間周辺の系列断片のみ。現象タイプ・生成パラメータ・シード・
-    正解ラベルは含めない（キー白名单でテスト固定）。"""
+    """候補生成側（D）へ渡してよい唯一の経験情報。
+
+    漏洩防止（2026-12-21確定）:
+    - キーは {"series"} のみ。現象タイプ・パラメータ・シード・
+      正解ラベル・絶対位置（window_start）は含めない。
+    - 断片は固定長 FRAGMENT_LEN=128。イベント長・総数が長さや
+      件数から漏れないよう、件数は上限8で打ち切る。
+    - 値は3桁に量子化し、順序は断片ハッシュ順（時系列順を渡さない）。
+    開始位置は start-context に固定し、不足分は系列端で切り詰めず
+    開始位置をずらして固定長を保つ。"""
+    import hashlib
+    import json as _json
+    frag_len, max_frags = 128, 8
+    n = len(series[0])
     out = []
-    for e in missed_events:
-        lo = max(0, e["start"] - context)
-        hi = min(len(series[0]), e["end"] + context)
-        out.append({"window_start": lo,
-                    "series": [ch[lo:hi] for ch in series]})
+    for e in missed_events[:max_frags]:
+        lo = max(0, min(e["start"] - context, n - frag_len))
+        frag = {"series": [[round(float(x), 3) for x in ch[lo:lo + frag_len]]
+                           for ch in series]}
+        out.append(frag)
+    out.sort(key=lambda f: hashlib.sha256(
+        _json.dumps(f, sort_keys=True).encode()).hexdigest())
     return out
