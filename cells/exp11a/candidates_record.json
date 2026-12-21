@@ -232,16 +232,284 @@
       }
     }
   ],
-  "D": {
-    "status": "pending_missed_fragments_from_holder",
-    "reason": "D experience fragments must be derived from secret params/experience_seeds held by Gemini; HOLDER-PROCEDURE step3 omitted fragment supply. Holder must provide per-episode evaluator.make_missed_summary output only (series fragments, fixed 128, max 8, quantized, hash order), no params/seeds/labels/types/positions.",
-    "episodes": [
-      0,
-      1,
-      2,
-      3,
-      4
-    ]
-  },
+  "D": [
+    {
+      "episode": 0,
+      "payload_sha256": "2a657f8f7b25a21be1b8a270f5d797af9dce4a2e7bccefb8fbcee8ac114c3304",
+      "candidate_ast": {
+        "op": "or",
+        "args": [
+          {
+            "op": "lt",
+            "args": [
+              {
+                "op": "rolling_mean",
+                "window": 8,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 0
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": -1.5
+              }
+            ]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {
+                "op": "rolling_std",
+                "window": 16,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 3
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": 0.05
+              }
+            ]
+          }
+        ]
+      },
+      "candidate_ast_sha256": "98eef2686e165765d206dbe76fe6bf63710156800198b8b00fde8975520391cf",
+      "acceptance": {
+        "status": "accepted",
+        "ops": 5,
+        "lookback": 15
+      }
+    },
+    {
+      "episode": 1,
+      "payload_sha256": "7cea529c7eb66b8077e06b8b0f4c4220cb9059eb5c11e94194413e9601af9bc6",
+      "candidate_ast": {
+        "op": "or",
+        "args": [
+          {
+            "op": "or",
+            "args": [
+              {
+                "op": "gt",
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 0
+                  },
+                  {
+                    "op": "const",
+                    "value": 2.0
+                  }
+                ]
+              },
+              {
+                "op": "lt",
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 1
+                  },
+                  {
+                    "op": "const",
+                    "value": -1.6
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {
+                "op": "rolling_std",
+                "window": 8,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 0
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": 0.05
+              }
+            ]
+          }
+        ]
+      },
+      "candidate_ast_sha256": "c310fb9ea1841bb09ea30dd21384505fda72b8d547cbdb1dc9197f5a1efc2704",
+      "acceptance": {
+        "status": "accepted",
+        "ops": 6,
+        "lookback": 7
+      }
+    },
+    {
+      "episode": 2,
+      "payload_sha256": "586f3be633a257baf266a2e78fab0873490df76ff04dd25beffc080a825e4d78",
+      "candidate_ast": {
+        "op": "or",
+        "args": [
+          {
+            "op": "gt",
+            "args": [
+              {
+                "op": "rolling_mean",
+                "window": 8,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 0
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": 0.5
+              }
+            ]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {
+                "op": "rolling_mean",
+                "window": 8,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 1
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": -1.3
+              }
+            ]
+          }
+        ]
+      },
+      "candidate_ast_sha256": "4dc511ad8567e615ebd413dd97e07b2876f51232c9d06b06622fc80b8b1c2fd4",
+      "acceptance": {
+        "status": "accepted",
+        "ops": 5,
+        "lookback": 7
+      }
+    },
+    {
+      "episode": 3,
+      "payload_sha256": "cbdc4ab3c34b2247b6f44ce2c8f211f106887fa305a063ee2217bfd7bbf9a9d7",
+      "candidate_ast": {
+        "op": "or",
+        "args": [
+          {
+            "op": "gt",
+            "args": [
+              {
+                "op": "rolling_mean",
+                "window": 16,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 0
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": 1.0
+              }
+            ]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {
+                "op": "rolling_mean",
+                "window": 16,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 1
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": -1.0
+              }
+            ]
+          }
+        ]
+      },
+      "candidate_ast_sha256": "1fd39434fa0dfc2464520c781f89e30bcecd3826d369187d393de958b7f5b423",
+      "acceptance": {
+        "status": "accepted",
+        "ops": 5,
+        "lookback": 15
+      }
+    },
+    {
+      "episode": 4,
+      "payload_sha256": "e951efc84e72943c5573c63ea35ae184fb7e17ac3ed00015d67f4d1953c73fad",
+      "candidate_ast": {
+        "op": "or",
+        "args": [
+          {
+            "op": "gt",
+            "args": [
+              {
+                "op": "rolling_mean",
+                "window": 16,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 1
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": 0.45
+              }
+            ]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {
+                "op": "rolling_mean",
+                "window": 16,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 1
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": -0.45
+              }
+            ]
+          }
+        ]
+      },
+      "candidate_ast_sha256": "9c98e4c2361a2869a6810fdf9c02f2a76284b27780222f50dbdc6be83e8874c9",
+      "acceptance": {
+        "status": "accepted",
+        "ops": 5,
+        "lookback": 15
+      }
+    }
+  ],
   "scoring": "not started; after D/E candidate hash fixation, holder disclosure and commitment verification"
 }
