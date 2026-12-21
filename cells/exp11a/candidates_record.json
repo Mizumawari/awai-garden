@@ -1,0 +1,247 @@
+{
+  "commitment": {
+    "version": "exp11a-commitment-v1",
+    "commitment_sha256": "8670a2d908966f2aaf515fbc62eab5c81e7a7f69ae0a4f5dbb87156dbaac5d7c",
+    "n_eval_seeds": 30,
+    "holder": "Gemini (Antigravity)",
+    "issue_comment": 7911464335,
+    "manifest_spec_sha256": "33c7e981320cb9bf06f8ced04ec4299ba5d0dc4adc9732a0d504348dadf6efd7"
+  },
+  "E": [
+    {
+      "episode": 0,
+      "payload_sha256": "011005913f695e8b70ddb73abd8de43821a86d7a897aa04b2d629dcc9b95f515",
+      "candidate_ast": {
+        "op": "gt",
+        "args": [
+          {
+            "op": "rolling_std",
+            "window": 16,
+            "args": [
+              {
+                "op": "var",
+                "channel": 2
+              }
+            ]
+          },
+          {
+            "op": "const",
+            "value": 0.6
+          }
+        ]
+      },
+      "candidate_ast_sha256": "700090b234d47ccfd228b2bdb54a3184bd3dd549ddc266c158592a95820018e2",
+      "acceptance": {
+        "status": "accepted",
+        "ops": 2,
+        "lookback": 15
+      }
+    },
+    {
+      "episode": 1,
+      "payload_sha256": "a5e5738789b4e5b104c76b1d24ee3229be4ff22064f4645b66f814d14dcaf6d3",
+      "candidate_ast": {
+        "op": "and",
+        "args": [
+          {
+            "op": "gt",
+            "args": [
+              {
+                "op": "rolling_std",
+                "window": 32,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 2
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": 0.6
+              }
+            ]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {
+                "op": "rolling_mean",
+                "window": 16,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 3
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": -0.5
+              }
+            ]
+          }
+        ]
+      },
+      "candidate_ast_sha256": "798fc70b2a678fec4a17c086688e5bded52b955280d6bfb520f3d10a26d82d47",
+      "acceptance": {
+        "status": "accepted",
+        "ops": 5,
+        "lookback": 31
+      }
+    },
+    {
+      "episode": 2,
+      "payload_sha256": "12800abce3750159569e7e28f53f302ded9ee1353cf17d370d0aecd1b083fb4c",
+      "candidate_ast": {
+        "op": "gt",
+        "args": [
+          {
+            "op": "ratio",
+            "args": [
+              {
+                "op": "rolling_mean",
+                "window": 16,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 0
+                  }
+                ]
+              },
+              {
+                "op": "rolling_mean",
+                "window": 16,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 1
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "const",
+            "value": 2.0
+          }
+        ]
+      },
+      "candidate_ast_sha256": "e2c4e2ce6538d888f81711a0f494ee4d93d77209aae84d41124a28ea87cb2496",
+      "acceptance": {
+        "status": "accepted",
+        "ops": 4,
+        "lookback": 15
+      }
+    },
+    {
+      "episode": 3,
+      "payload_sha256": "397666ac350306bd7123554291d28fd24da7086f5b3eb41a1c83a37ec74a8f0a",
+      "candidate_ast": {
+        "op": "gt",
+        "args": [
+          {
+            "op": "ratio",
+            "args": [
+              {
+                "op": "rolling_std",
+                "window": 16,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 1
+                  }
+                ]
+              },
+              {
+                "op": "rolling_std",
+                "window": 16,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 0
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "op": "const",
+            "value": 2.0
+          }
+        ]
+      },
+      "candidate_ast_sha256": "a9516d8660b7ee32b96398dcf8caca01e598fd9ef9c66e4e3d3187d342107b00",
+      "acceptance": {
+        "status": "accepted",
+        "ops": 4,
+        "lookback": 15
+      }
+    },
+    {
+      "episode": 4,
+      "payload_sha256": "77b724cefdffb8d61f2c884e69af4b90f0a0250000d30b3540ed6df0834df10e",
+      "candidate_ast": {
+        "op": "and",
+        "args": [
+          {
+            "op": "gt",
+            "args": [
+              {
+                "op": "rolling_std",
+                "window": 32,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 3
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": 0.6
+              }
+            ]
+          },
+          {
+            "op": "lt",
+            "args": [
+              {
+                "op": "rolling_mean",
+                "window": 16,
+                "args": [
+                  {
+                    "op": "var",
+                    "channel": 2
+                  }
+                ]
+              },
+              {
+                "op": "const",
+                "value": -0.5
+              }
+            ]
+          }
+        ]
+      },
+      "candidate_ast_sha256": "3b002d3fa7ac203a5fb080643019561646a5d1c97e89ee66a7d2b0bf87a2c403",
+      "acceptance": {
+        "status": "accepted",
+        "ops": 5,
+        "lookback": 31
+      }
+    }
+  ],
+  "D": {
+    "status": "pending_missed_fragments_from_holder",
+    "reason": "D experience fragments must be derived from secret params/experience_seeds held by Gemini; HOLDER-PROCEDURE step3 omitted fragment supply. Holder must provide per-episode evaluator.make_missed_summary output only (series fragments, fixed 128, max 8, quantized, hash order), no params/seeds/labels/types/positions.",
+    "episodes": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ]
+  },
+  "scoring": "not started; after D/E candidate hash fixation, holder disclosure and commitment verification"
+}
