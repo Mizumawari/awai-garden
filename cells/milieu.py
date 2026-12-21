@@ -72,9 +72,13 @@ def decay(state, now):
 
 def arousal_other(state, source_group):
     """自分と同じ source_group の揺れを除いた興奮圧（自己増幅防止）。"""
-    # 生deviationでなく実際にarousalへ加算した寄与分を引く（スケール整合、issue #4）
-    own = state["by_source"].get(source_group, {}).get("contribution", 0.0)
-    return max(0.0, state["arousal"] - own)
+    # 合計を1.0に丸めてから自系列を引くと飽和時に他系列寄与が消えるため直接合算する（issue #4）
+    other = sum(
+        src.get("contribution", 0.0)
+        for key, src in state["by_source"].items()
+        if key != source_group
+    )
+    return min(1.0, max(0.0, other))
 
 
 def threshold(state, source_group, quarantine_exempt=False):
