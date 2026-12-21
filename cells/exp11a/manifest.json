@@ -1,0 +1,56 @@
+{
+  "files_sha256": {
+    "dsl.py": "c16be93de2c8ec0cf94b8f3552f4e83306298f24d9264d7efeb74d99607088e2",
+    "envgen.py": "64b4622432339c2b4d0db84534b06c9f1d8820553cb7cb9aca2d172fe82b30e2",
+    "evaluator.py": "3ae6c710855d025a1df7e4c46031d7a0dbada9bcdbda2247dae0442d5e7530f3",
+    "candidates.py": "aaa340a5dbdb7a0118a81cedc85ed6f53e71e3578cb5d24f37db2683a9f43822",
+    "smoke.py": "a90f8e58c2d9dcfe28774f97a96e13f0c51b1a54b5e4e7b376f0064556dafb58"
+  },
+  "spec": {
+    "dsl_spec": {
+      "ops": [
+        "and",
+        "const",
+        "count_since_last",
+        "diff",
+        "ge",
+        "gt",
+        "le",
+        "lt",
+        "not",
+        "or",
+        "ratio",
+        "rolling_mean",
+        "rolling_std",
+        "shift",
+        "var"
+      ],
+      "max_ops": 12,
+      "max_history": 128,
+      "future_reference": "forbidden (lag<0 rejected)",
+      "arbitrary_code": "forbidden (dict AST only)",
+      "undefined_value": "None; comparisons with None are False",
+      "count_since_last_cap": 128
+    },
+    "eval_rules": {
+      "match_pre": 5,
+      "match_post": 30,
+      "merge_gap": 10,
+      "false_alarm_denominator": "steps outside every anomaly match window",
+      "recall": "matched anomaly events / anomaly events",
+      "delay": "first merged alarm start - event start (matched only)"
+    },
+    "smoke_env_seeds": [
+      900001,
+      900002,
+      900003
+    ],
+    "smoke_candidate_seed": 900101,
+    "smoke_seed_range": [
+      900000,
+      900999
+    ],
+    "scoring": "NON-SCORING SMOKE ONLY"
+  },
+  "spec_sha256": "ad34eed144cf4baa71f461b26548b0b362468673b6d79756cf79ba989f883788"
+}
