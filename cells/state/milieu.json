@@ -1,0 +1,49 @@
+{
+  "arousal": 0.545280087151505,
+  "fatigue": 0.0,
+  "phase": "observe",
+  "empty_fire_streak": 0,
+  "tag_floor": 0.3,
+  "residual_queue": [
+    {
+      "cell_id": "stir",
+      "source_group": "stir",
+      "residual_tag": 0.5714,
+      "at": 1797790053.993
+    },
+    {
+      "cell_id": "stir",
+      "source_group": "stir",
+      "residual_tag": 0.5385,
+      "at": 1797811654.633
+    },
+    {
+      "cell_id": "stir",
+      "source_group": "stir",
+      "residual_tag": 0.4286,
+      "at": 1797854854.633
+    },
+    {
+      "cell_id": "stir",
+      "source_group": "stir",
+      "residual_tag": 0.5556,
+      "at": 1797898056.269
+    }
+  ],
+  "by_source": {
+    "stir": {
+      "cell_id": "stir",
+      "deviation": 0.29742776496282153,
+      "at": 1797898056.269,
+      "contribution": 0.12388473348598115
+    },
+    "signal": {
+      "cell_id": "flag",
+      "deviation": 1.0,
+      "at": 1797911553.617,
+      "contribution": 0.4213953536655239
+    }
+  },
+  "last_updated": 1797911553.617,
+  "last_wakeup_ts": null
+}
