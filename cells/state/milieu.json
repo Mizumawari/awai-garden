@@ -1,5 +1,5 @@
 {
-  "arousal": 0.545280087151505,
+  "arousal": 0.514142192838888,
   "fatigue": 0.0,
   "phase": "observe",
   "empty_fire_streak": 0,
@@ -33,17 +33,17 @@
   "by_source": {
     "stir": {
       "cell_id": "stir",
-      "deviation": 0.29742776496282153,
-      "at": 1797898056.269,
-      "contribution": 0.12388473348598115
+      "deviation": 0.0,
+      "at": 1797919656.267,
+      "contribution": 0.03869254458126067
     },
     "signal": {
       "cell_id": "flag",
       "deviation": 1.0,
-      "at": 1797911553.617,
-      "contribution": 0.4213953536655239
+      "at": 1797936689.637,
+      "contribution": 0.47544964825762726
     }
   },
-  "last_updated": 1797911553.617,
+  "last_updated": 1797936689.637,
   "last_wakeup_ts": null
 }
