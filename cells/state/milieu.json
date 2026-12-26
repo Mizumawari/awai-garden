@@ -1,5 +1,5 @@
 {
-  "arousal": 0.514142192838888,
+  "arousal": 0.17009607854212339,
   "fatigue": 0.0,
   "phase": "observe",
   "empty_fire_streak": 0,
@@ -28,22 +28,46 @@
       "source_group": "stir",
       "residual_tag": 0.5556,
       "at": 1797898056.269
+    },
+    {
+      "cell_id": "stir",
+      "source_group": "stir",
+      "residual_tag": 0.5556,
+      "at": 1797962856.268
+    },
+    {
+      "cell_id": "stir",
+      "source_group": "stir",
+      "residual_tag": 0.3684,
+      "at": 1797984456.267
+    },
+    {
+      "cell_id": "stir",
+      "source_group": "stir",
+      "residual_tag": 0.4545,
+      "at": 1798007055.663
+    },
+    {
+      "cell_id": "stir",
+      "source_group": "stir",
+      "residual_tag": 0.4286,
+      "at": 1798136656.2
     }
   ],
   "by_source": {
     "stir": {
       "cell_id": "stir",
-      "deviation": 0.0,
-      "at": 1797919656.267,
-      "contribution": 0.03869254458126067
+      "deviation": 0.2941,
+      "at": 1798244656.668,
+      "contribution": 0.16843645362163837
     },
     "signal": {
       "cell_id": "flag",
-      "deviation": 1.0,
-      "at": 1797936689.637,
-      "contribution": 0.47544964825762726
+      "deviation": 0.004299873895538294,
+      "at": 1798126954.605,
+      "contribution": 0.001659624920485011
     }
   },
-  "last_updated": 1797936689.637,
+  "last_updated": 1798244656.668,
   "last_wakeup_ts": null
 }

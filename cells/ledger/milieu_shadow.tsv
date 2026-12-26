@@ -29,3 +29,30 @@ ts_jst	cell	layer	source_group	current	would_fire	deviation	theta	residual_tag	r
 2026-12-22T17:50:38+09:00	flag	Core	signal	wake	true	1.0	0.9838	0.0	false	4	100	hard_safety
 2026-12-22T19:40:29+09:00	flag	Core	signal	wake	true	1.0	0.988	0.0	false	4	100	hard_safety
 2026-12-22T19:51:29+09:00	flag	Core	signal	wake	true	1.0	0.9884	0.0	false	4	100	hard_safety
+2026-12-22T20:12:29+09:00	flag	Core	signal	wake	true	1.0	0.989	0.0	false	4	100	hard_safety
+2026-12-22T20:34:08+09:00	flag	Core	signal	wake	true	1.0	0.9897	0.0	false	4	100	hard_safety
+2026-12-22T21:03:34+09:00	flag	Core	signal	wake	true	1.0	0.9905	0.0	false	4	100	hard_safety
+2026-12-22T21:07:36+09:00	stir	Quarantine	stir	silent	false	0.25	0.8576	0.25	false	4	100	
+2026-12-22T21:12:27+09:00	flag	Core	signal	wake	true	1.0	0.9537	0.0	false	4	100	hard_safety
+2026-12-23T03:07:36+09:00	stir	Quarantine	stir	silent	false	0.5556	0.9463	0.5556	true	5	100	
+2026-12-23T07:07:33+09:00	flag	Core	signal	wake	true	1.0	0.9603	0.0	false	5	100	hard_safety
+2026-12-23T09:07:36+09:00	stir	Quarantine	stir	silent	false	0.3684	0.9372	0.3684	true	6	100	
+2026-12-23T10:07:35+09:00	flag	Core	signal	wake	true	1.0	0.9551	0.0	false	6	100	hard_safety
+2026-12-23T15:24:15+09:00	stir	Quarantine	stir	silent	false	0.4545	0.9535	0.4545	true	7	100	
+2026-12-23T21:24:15+09:00	stir	Quarantine	stir	silent	false	0.0769	0.9829	0.0769	false	7	100	
+2026-12-24T03:24:16+09:00	stir	Quarantine	stir	silent	false	0.0	0.9937	0.0	false	7	100	
+2026-12-24T09:24:16+09:00	stir	Quarantine	stir	silent	false	0.2	0.9977	0.2	false	7	100	
+2026-12-24T15:24:16+09:00	stir	Quarantine	stir	silent	false	0.2941	0.9991	0.2941	false	7	100	
+2026-12-24T18:56:14+09:00	flag	Core	signal	wake	true	1.0	0.9748	0.0	false	7	100	hard_safety
+2026-12-24T20:59:58+09:00	flag	Core	signal	wake	true	1.0	0.9822	0.0	false	7	100	hard_safety
+2026-12-24T21:24:16+09:00	stir	Quarantine	stir	silent	false	0.0	0.9191	0.0	false	7	100	
+2026-12-24T22:08:27+09:00	flag	Core	signal	wake	true	1.0	0.9852	0.0	false	7	100	hard_safety
+2026-12-24T23:50:32+09:00	flag	Core	signal	wake	true	1.0	0.9889	0.0	false	7	100	hard_safety
+2026-12-25T00:12:20+09:00	flag	Core	signal	wake	true	1.0	0.9895	0.0	false	7	100	hard_safety
+2026-12-25T00:42:34+09:00	flag	Core	signal	wake	true	1.0	0.9904	0.0	false	7	100	hard_safety
+2026-12-25T03:24:16+09:00	stir	Quarantine	stir	silent	false	0.4286	0.9261	0.4286	true	8	100	
+2026-12-25T09:24:16+09:00	stir	Quarantine	stir	silent	false	0.1429	0.9728	0.1429	false	8	100	
+2026-12-25T15:24:16+09:00	stir	Quarantine	stir	silent	false	0.0	0.99	0.0	false	8	100	
+2026-12-25T21:24:16+09:00	stir	Quarantine	stir	silent	false	0.2941	0.9963	0.2941	false	8	100	
+2026-12-26T03:24:16+09:00	stir	Quarantine	stir	silent	false	0.0	0.9986	0.0	false	8	100	
+2026-12-26T09:24:16+09:00	stir	Quarantine	stir	wake	false	0.2941	0.9995	0.2941	false	8	100	
